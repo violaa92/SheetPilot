@@ -2,7 +2,10 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
+
+const authRoutes = require('./routes/auth');
 
 const app = express();
 
@@ -10,6 +13,7 @@ app.use(helmet());
 app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
 app.use(morgan('dev'));
 app.use(express.json());
+app.use(cookieParser());
 
 // Health check: API, database aur analyzer chal rahe hain ya nahi
 app.get('/health', async (req, res) => {
@@ -26,11 +30,16 @@ app.get('/health', async (req, res) => {
   }
 
   const ok = mongo === 'up' && analyzer === 'up';
-  res.status(ok ? 200 : 503).json({
-    status: ok ? 'ok' : 'degraded',
-    mongo,
-    analyzer,
-  });
+  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', mongo, analyzer });
+});
+
+app.use('/auth', authRoutes);
+
+// 404 aur central error handler
+app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(err.status || 500).json({ error: 'Internal server error' });
 });
 
 module.exports = app;
