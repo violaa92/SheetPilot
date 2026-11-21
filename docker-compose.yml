@@ -12,6 +12,8 @@ services:
     container_name: sheetpilot-analyzer
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - ./api/uploads:/data/uploads:ro
 
 volumes:
   mongo_data:
