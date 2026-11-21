@@ -7,5 +7,11 @@ services:
     volumes:
       - mongo_data:/data/db
 
+  analyzer:
+    build: ./analyzer
+    container_name: sheetpilot-analyzer
+    ports:
+      - "127.0.0.1:8000:8000"
+
 volumes:
   mongo_data:
