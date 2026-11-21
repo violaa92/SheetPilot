@@ -33,3 +33,28 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
   return data;
 }
+
+// Progress bar ke saath file upload (fetch progress nahi dikha sakta, isliye XMLHttpRequest)
+export function uploadFile(path, formData, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE}${path}`);
+    xhr.withCredentials = true;
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // jawab JSON nahi tha
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+      else reject(new ApiError(data?.error || 'Upload failed', xhr.status));
+    };
+    xhr.onerror = () => reject(new ApiError('Cannot reach the server. Is the API running?', 0));
+    xhr.send(formData);
+  });
+}
