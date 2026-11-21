@@ -1,22 +1,109 @@
 @import "tailwindcss";
 
-/* SheetPilot colour palette: Sea Green (teal + blue mix).
-   Variable ke naam purane hi rakhe hain taake page.js na badalna pade. */
+/* SheetPilot colour palette: Sea Green (teal + blue mix) */
 :root {
-  --aubergine: #14a098;        /* sidebar: teal + blue sea green */
-  --aubergine-dark: #14a098;   /* upar ki header bar: sidebar jaisa hi */
-  --aubergine-hover: #26b3ab;  /* menu hover: thora halka */
-  --active: #0b7a8a;           /* selected menu item: gehra neela-teal */
-  --green: #14a098;            /* OK / up */
-  --yellow: #f2b134;           /* warning */
-  --red: #e5484d;              /* error / down */
-  --blue: #3bb4d9;             /* accent */
-  --bg: #f2fafa;               /* page ka background: halka aqua-white */
-  --text: #12333a;             /* text: gehra neela-grey */
+  --aubergine: #14a098;
+  --aubergine-dark: #14a098;
+  --aubergine-hover: #26b3ab;
+  --active: #0b7a8a;
+  --green: #14a098;
+  --yellow: #f2b134;
+  --red: #e5484d;
+  --blue: #3bb4d9;
+  --bg: #f2fafa;
+  --text: #12333a;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* ---------- Animations ---------- */
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes spin3d {
+  from { transform: rotateX(62deg) rotateZ(0deg); }
+  to { transform: rotateX(62deg) rotateZ(360deg); }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+@keyframes orb {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(30px, -40px) scale(1.15); }
+}
+
+/* Chalta hua gradient background */
+.hero-bg {
+  background: linear-gradient(135deg, #0b7a8a, #14a098, #3bb4d9);
+  background-size: 220% 220%;
+  animation: gradientShift 14s ease infinite;
+}
+
+.fade-up { animation: fadeUp 0.6s ease both; }
+
+/* 3D ghoomti hui sheets ka stack */
+.scene {
+  perspective: 900px;
+  width: 260px;
+  height: 260px;
+  animation: bob 6s ease-in-out infinite;
+}
+.stack {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: spin3d 22s linear infinite;
+}
+.sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background-color: rgba(255, 255, 255, 0.14);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+  background-size: 32px 32px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18);
+}
+.sheet.s1 { transform: translateZ(0); }
+.sheet.s2 { transform: translateZ(36px); }
+.sheet.s3 { transform: translateZ(72px); background-color: rgba(255, 255, 255, 0.26); }
+
+/* Tairte hue rangeen dhabbe */
+.orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(40px);
+  opacity: 0.5;
+  animation: orb 10s ease-in-out infinite;
+}
+
+/* Hover par 3D tilt wale cards */
+.tilt-wrap { perspective: 900px; }
+.tilt {
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+  transform-style: preserve-3d;
+}
+.tilt:hover {
+  transform: rotateX(7deg) rotateY(-9deg) translateY(-6px);
+  box-shadow: 0 22px 40px rgba(18, 51, 58, 0.18);
+}
+
+/* Jin ko animation se dikkat hoti hai unke liye band */
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg, .scene, .stack, .orb, .fade-up { animation: none; }
+  .tilt:hover { transform: none; }
 }
