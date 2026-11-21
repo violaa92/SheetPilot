@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+/* SheetPilot colour palette: Sea Green (teal + blue mix).
+   Variable ke naam purane hi rakhe hain taake page.js na badalna pade. */
+:root {
+  --aubergine: #14a098;        /* sidebar: teal + blue sea green */
+  --aubergine-dark: #14a098;   /* upar ki header bar: sidebar jaisa hi */
+  --aubergine-hover: #26b3ab;  /* menu hover: thora halka */
+  --active: #0b7a8a;           /* selected menu item: gehra neela-teal */
+  --green: #14a098;            /* OK / up */
+  --yellow: #f2b134;           /* warning */
+  --red: #e5484d;              /* error / down */
+  --blue: #3bb4d9;             /* accent */
+  --bg: #f2fafa;               /* page ka background: halka aqua-white */
+  --text: #12333a;             /* text: gehra neela-grey */
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
