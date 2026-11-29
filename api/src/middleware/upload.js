@@ -18,14 +18,28 @@ function handleUpload(req, res, next) {
   });
 }
 
-// .xlsx check: extension AUR zip ke pehle 4 bytes (PK 03 04)
-function validateXlsx(file) {
+const SUPPORTED_EXTENSIONS = ['.xlsx', '.xlsm', '.xls', '.csv'];
+
+function validateWorkbook(file) {
   if (!file) return 'No file uploaded';
-  if (!file.originalname.toLowerCase().endsWith('.xlsx')) return 'Only .xlsx files are allowed';
+  const name = file.originalname.toLowerCase();
+  const ext = SUPPORTED_EXTENSIONS.find((supported) => name.endsWith(supported));
+  if (!ext) return 'Only .xlsx, .xlsm, .xls, and .csv files are allowed';
+
   const b = file.buffer;
+  if (ext === '.csv') {
+    if (!b.length) return 'File is empty';
+    return null;
+  }
+  if (ext === '.xls') {
+    if (b.length < 8 || b.toString('binary', 0, 8) !== '\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1') {
+      return 'File is not a valid .xls workbook';
+    }
+    return null;
+  }
   const isZip = b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
-  if (!isZip) return 'File is not a valid .xlsx file';
+  if (!isZip) return `File is not a valid ${ext} workbook`;
   return null;
 }
 
-module.exports = { handleUpload, validateXlsx };
+module.exports = { handleUpload, validateWorkbook };

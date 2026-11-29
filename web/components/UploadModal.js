@@ -37,16 +37,17 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
 
   function pick(f) {
     if (!f) return;
-    if (!f.name.toLowerCase().endsWith('.xlsx')) return setError('Only .xlsx files are allowed');
+    const supported = /\.(xlsx|xlsm|xls|csv)$/i.test(f.name);
+    if (!supported) return setError('Only .xlsx, .xlsm, .xls, and .csv files are allowed');
     if (f.size > MAX_BYTES) return setError('File is too large (max 25 MB)');
     setError('');
     setFile(f);
-    if (!name) setName(f.name.replace(/\.xlsx$/i, ''));
+    if (!name) setName(f.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, ''));
   }
 
   async function onSubmit(e) {
     e.preventDefault();
-    if (!file) return setError('Please choose an .xlsx file');
+    if (!file) return setError('Please choose an Excel or CSV file');
     setError('');
     setBusy(true);
     setProgress(0);
@@ -83,7 +84,7 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
       <div className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 className="text-xl font-bold">{isVersion ? 'Upload new version' : 'Upload Excel file'}</h2>
+            <h2 className="text-xl font-bold">{isVersion ? 'Upload new version' : 'Upload spreadsheet'}</h2>
             {isVersion && <p className="text-sm text-gray-500">{fileName}</p>}
           </div>
           <button onClick={onClose} disabled={busy} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
@@ -115,12 +116,12 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
                 {file.name} <span className="font-normal text-gray-500">({formatSize(file.size)})</span>
               </p>
             ) : (
-              <p className="mt-2 text-sm text-gray-500">Drag and drop an .xlsx file here, or click to choose (max 25 MB)</p>
+              <p className="mt-2 text-sm text-gray-500">Drop .xlsx, .xlsm, .xls, or .csv here, or click to choose (max 25 MB)</p>
             )}
             <input
               ref={inputRef}
               type="file"
-              accept=".xlsx"
+              accept=".xlsx,.xlsm,.xls,.csv"
               className="hidden"
               onChange={(e) => pick(e.target.files[0])}
             />

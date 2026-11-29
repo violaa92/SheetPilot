@@ -1,18 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowRight, FileSpreadsheet, FolderOpen, Search, Upload } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import FormulaPill from '@/components/FormulaPill';
 import StatusBadge from '@/components/StatusBadge';
 import UploadModal from '@/components/UploadModal';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 import { FREQ_LABELS, formatDate } from '@/lib/format';
 
-export default function FilesPage() {
+function FilesView() {
+  const router = useRouter();
+  const params = useSearchParams();
   const { user } = useAuth();
+  const q = params.get('q') || '';
+  const wantsUpload = params.get('upload') === '1';
+
   const [files, setFiles] = useState([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(q);
   const [status, setStatus] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,13 +28,19 @@ export default function FilesPage() {
 
   const canCreate = user && ['owner', 'manager'].includes(user.role);
 
+  // Top bar ki search ya "Upload File" link se aaye hue parameters
+  useEffect(() => setSearch(q), [q]);
+  useEffect(() => {
+    if (wantsUpload && canCreate) setShowUpload(true);
+  }, [wantsUpload, canCreate]);
+
   const load = useCallback(async () => {
     setError('');
     try {
-      const params = new URLSearchParams();
-      if (search.trim()) params.set('search', search.trim());
-      if (status) params.set('status', status);
-      const d = await api(`/files?${params.toString()}`);
+      const p = new URLSearchParams();
+      if (search.trim()) p.set('search', search.trim());
+      if (status) p.set('status', status);
+      const d = await api(`/files?${p.toString()}`);
       setFiles(d.files);
     } catch (err) {
       setError(err.message);
@@ -35,26 +49,24 @@ export default function FilesPage() {
     }
   }, [search, status]);
 
-  // Search karte waqt thora ruk kar (300ms) request bhejo
   useEffect(() => {
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
   }, [load]);
 
+  function closeUpload() {
+    setShowUpload(false);
+    if (wantsUpload) router.replace('/files');
+  }
+
   return (
-    <AppShell title="Files">
+    <AppShell title="My Files">
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="🔍 Search files..."
-          className="w-full max-w-xs rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--aubergine)] focus:ring-2 focus:ring-[var(--blue)]"
-        />
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--aubergine)]"
-        >
+        <div className="relative w-full max-w-xs">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search files..." className="w-full rounded-full border border-[var(--hair)] bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-[var(--aubergine)]" />
+        </div>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-full border border-[var(--hair)] bg-white px-4 py-2.5 text-sm outline-none focus:border-[var(--aubergine)]">
           <option value="">All statuses</option>
           <option value="ok">OK</option>
           <option value="due_soon">Due soon</option>
@@ -63,59 +75,61 @@ export default function FilesPage() {
         </select>
         <div className="flex-1" />
         {canCreate && (
-          <button
-            onClick={() => setShowUpload(true)}
-            className="rounded-lg bg-[var(--aubergine)] px-4 py-2 text-sm font-semibold text-white shadow hover:bg-[var(--aubergine-hover)]"
-          >
-            ⬆ Upload file
+          <button onClick={() => setShowUpload(true)} className="g-teal inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold text-white shadow-md hover:opacity-95">
+            <Upload size={16} strokeWidth={2.2} /> Upload File
           </button>
         )}
       </div>
 
-      {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-[var(--red)]">{error}</p>}
+      {error && <p className="mb-4 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
-      <div className="overflow-x-auto rounded-2xl border border-black/5 bg-white shadow-sm">
+      <div className="panel overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[var(--bg)] text-xs uppercase tracking-wide text-gray-500">
-            <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Owner</th>
-              <th className="px-4 py-3">Frequency</th>
-              <th className="px-4 py-3">Next due</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Last updated</th>
+          <thead className="text-[13px] text-[var(--muted)]">
+            <tr className="border-b border-[var(--hair)]">
+              <th className="px-5 py-3.5 font-semibold">File</th>
+              <th className="px-3 py-3.5 font-semibold">Formulas</th>
+              <th className="px-3 py-3.5 font-semibold">Owner</th>
+              <th className="px-3 py-3.5 font-semibold">Frequency</th>
+              <th className="px-3 py-3.5 font-semibold">Next due</th>
+              <th className="px-3 py-3.5 font-semibold">Status</th>
+              <th className="px-3 py-3.5 font-semibold">Updated</th>
+              <th className="px-5 py-3.5 font-semibold">Action</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
-                  Loading...
-                </td>
-              </tr>
+              <tr><td colSpan={8} className="px-5 py-8 text-center text-[var(--muted)]">Loading...</td></tr>
             )}
             {!loading && files.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-10 text-center text-gray-500">
-                  <div className="text-3xl">📂</div>
-                  <p className="mt-2">No files yet.{canCreate ? ' Click "Upload file" to add one.' : ''}</p>
+                <td colSpan={8} className="px-5 py-12 text-center text-[var(--muted)]">
+                  <FolderOpen size={38} className="mx-auto text-[#b7d7d1]" strokeWidth={1.5} />
+                  <p className="mt-3">No files yet.{canCreate ? ' Click "Upload File" to add one.' : ''}</p>
                 </td>
               </tr>
             )}
             {files.map((f) => (
-              <tr key={f._id} className="border-t border-gray-100 transition hover:bg-[var(--bg)]">
-                <td className="px-4 py-3 font-semibold">
-                  <Link href={`/files/${f._id}`} className="text-[var(--active)] hover:underline">
-                    📄 {f.name}
+              <tr key={f._id} className="border-b border-[var(--hair)] last:border-0 transition hover:bg-[#f3faf8]">
+                <td className="px-5 py-3.5 font-semibold">
+                  <Link href={`/files/${f._id}`} className="inline-flex items-center gap-3 hover:underline">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#dcf7ea] text-[#0b8a57]">
+                      <FileSpreadsheet size={18} />
+                    </span>
+                    {f.name}
                   </Link>
                 </td>
-                <td className="px-4 py-3">{f.ownerId?.name || '—'}</td>
-                <td className="px-4 py-3">{FREQ_LABELS[f.frequency]}</td>
-                <td className="px-4 py-3">{formatDate(f.nextDueAt)}</td>
-                <td className="px-4 py-3">
-                  <StatusBadge status={f.status} />
+                <td className="px-3 py-3.5"><FormulaPill status={f.currentVersionId?.analysisStatus} count={f.currentVersionId?.summary?.formulaCount || 0} /></td>
+                <td className="px-3 py-3.5">{f.ownerId?.name || '—'}</td>
+                <td className="px-3 py-3.5">{FREQ_LABELS[f.frequency]}</td>
+                <td className="px-3 py-3.5">{formatDate(f.nextDueAt)}</td>
+                <td className="px-3 py-3.5"><StatusBadge status={f.status} /></td>
+                <td className="px-3 py-3.5 text-[var(--muted)]">{formatDate(f.lastUpdatedAt)}</td>
+                <td className="px-5 py-3.5">
+                  <Link href={`/files/${f._id}`} className="inline-flex items-center gap-1 font-semibold text-[var(--aubergine-dark)] hover:underline">
+                    View <ArrowRight size={14} />
+                  </Link>
                 </td>
-                <td className="px-4 py-3">{formatDate(f.lastUpdatedAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -124,13 +138,22 @@ export default function FilesPage() {
 
       {showUpload && (
         <UploadModal
-          onClose={() => setShowUpload(false)}
-          onDone={() => {
+          onClose={closeUpload}
+          onDone={(result) => {
             setShowUpload(false);
-            load();
+            // Seedha file ke page par: wahan formula scan ka nateeja khud aa jayega
+            router.push(`/files/${result.file._id}`);
           }}
         />
       )}
     </AppShell>
+  );
+}
+
+export default function FilesPage() {
+  return (
+    <Suspense fallback={null}>
+      <FilesView />
+    </Suspense>
   );
 }

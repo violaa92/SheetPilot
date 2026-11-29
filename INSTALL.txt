@@ -1,0 +1,47 @@
+SheetPilot Update 1  (naya design + Workbook + Notes + Assistant + Email)
+=========================================================================
+
+Is zip mein kuch paste nahi karna. Bas ye 6 kaam karein.
+
+STEP 1: Zip ko sheetpilot folder mein kholein
+  - Zip par right-click > "Extract All..."
+  - Destination: C:\Users\acer\Documents\sheetpilot
+  - Windows poochay "Replace or Skip Files" to "Replace the files in the destination" chunein.
+  - Is se api, analyzer aur web folders ki purani files naye se badal jayengi.
+
+STEP 2: Icons ki library (web folder, ek hi baar)
+  PowerShell mein:
+      cd C:\Users\acer\Documents\sheetpilot\web
+      npm install lucide-react
+
+STEP 3: Analyzer dobara banayein (naya /cells endpoint)
+      cd C:\Users\acer\Documents\sheetpilot
+      docker compose up -d --build
+
+STEP 4: API restart
+  API wale terminal mein Ctrl + C, phir:
+      cd C:\Users\acer\Documents\sheetpilot\api
+      npm run dev
+
+STEP 5: Web restart (naya font aur layout ke liye zaroori)
+  Web wale terminal mein Ctrl + C, phir:
+      cd C:\Users\acer\Documents\sheetpilot\web
+      npm run dev
+  (Pehli dafa Inter font internet se download hota hai.)
+
+STEP 6: Test
+  Naye terminal mein:
+      cd C:\Users\acer\Documents\sheetpilot\api
+      node scripts\workbook-test.js
+  Sab PASS aana chahiye (aakhir mein "0 failed").
+  Phir browser mein http://localhost:3000 kholein.
+
+Kya naya hai
+  - Mockup jaisa naya design: gradient sidebar, rangeen cards, hero banner, chart
+  - Dashboard: File Activity chart, Functions Used (%), Quick Actions, Recent Files, Recent Activity
+  - File page: Status/Owner/Frequency/Next due cards, "Formula Scan Complete" banner, 4 stat cards
+  - Workbook tab: asli sheet grid, cell par click = value, formula, matlab, aur notes
+  - Excel Workspace (sidebar > Tools): grid + Assistant chat + Email drafts + Alerts
+  - "Ticket" ki jagah har jagah Files / Sheets ka lafz
+
+Agar koi file na milay ya error aaye to error ka poora text bhej dein.

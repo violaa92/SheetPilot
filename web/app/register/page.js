@@ -52,7 +52,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-lg bg-[var(--aubergine)] py-2.5 font-semibold text-white hover:bg-[var(--aubergine-hover)] disabled:opacity-60"
+          className="g-teal w-full rounded-xl py-3 font-bold text-white shadow-md transition hover:opacity-95 disabled:opacity-60"
         >
           {busy ? 'Creating...' : 'Create workspace'}
         </button>

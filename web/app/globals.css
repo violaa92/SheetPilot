@@ -1,109 +1,159 @@
 @import "tailwindcss";
 
-/* SheetPilot colour palette: Sea Green (teal + blue mix) */
+/* ---------- SheetPilot theme (mockup ke mutabiq) ---------- */
 :root {
-  --aubergine: #14a098;
-  --aubergine-dark: #14a098;
-  --aubergine-hover: #26b3ab;
-  --active: #0b7a8a;
-  --green: #14a098;
+  --aubergine: #0f9d93;        /* brand teal (purane naam, taake baqi pages chalte rahen) */
+  --aubergine-dark: #0b7f86;
+  --aubergine-hover: #14b3a6;
+  --active: #0b7f86;
+  --green: #12b27a;
   --yellow: #f2b134;
-  --red: #e5484d;
-  --blue: #3bb4d9;
-  --bg: #f2fafa;
-  --text: #12333a;
+  --red: #ef3e5b;
+  --blue: #2a7ae4;
+
+  --ink: #0f3a40;              /* gehra teal-grey text */
+  --muted: #5d7c82;
+  --bg: #f1faf8;
+  --hair: #dcebe8;
+
+  --g-green: linear-gradient(135deg, #0fae72 0%, #2bd08b 100%);
+  --g-blue: linear-gradient(135deg, #1f6fe0 0%, #42a5f7 100%);
+  --g-purple: linear-gradient(135deg, #8a3dc6 0%, #c26ee6 100%);
+  --g-orange: linear-gradient(135deg, #f08a10 0%, #f8b042 100%);
+  --g-teal: linear-gradient(135deg, #0f9d93 0%, #2dd0bb 100%);
+  --g-pink: linear-gradient(135deg, #e0245e 0%, #f55d8a 100%);
 }
 
 body {
+  color: var(--ink);
   background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans-ui), system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+/* Formula aur code ke liye mono font */
+.font-mono, pre, code {
+  font-family: var(--font-mono-ui), ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+/* Poore app ka background: halka mint */
+.app-bg {
+  background:
+    radial-gradient(900px 420px at 100% -10%, rgba(45, 208, 187, 0.14), transparent 60%),
+    radial-gradient(700px 380px at -10% 110%, rgba(66, 165, 247, 0.08), transparent 60%),
+    #f4fbf9;
+}
+
+/* Sidebar: gehra teal gradient */
+.side-bg {
+  background:
+    radial-gradient(420px 260px at 0% 0%, rgba(255, 255, 255, 0.10), transparent 60%),
+    linear-gradient(180deg, #13a89a 0%, #0d8f94 48%, #0a6f7d 100%);
+}
+
+/* Safed card */
+.panel {
+  background: #fff;
+  border: 1px solid rgba(15, 157, 147, 0.08);
+  border-radius: 22px;
+  box-shadow: 0 8px 28px rgba(15, 91, 99, 0.07);
+}
+
+/* Hero banner ka mint background */
+.hero-mint {
+  background:
+    radial-gradient(520px 220px at 88% 10%, rgba(45, 208, 187, 0.28), transparent 65%),
+    radial-gradient(420px 200px at 8% 100%, rgba(66, 165, 247, 0.12), transparent 65%),
+    linear-gradient(100deg, #f4fdfb 0%, #e2f8f2 55%, #d2f3ea 100%);
+  border: 1px solid rgba(15, 157, 147, 0.10);
+  border-radius: 24px;
+}
+
+/* Rangeen gradient cards */
+.g-green { background: var(--g-green); }
+.g-blue { background: var(--g-blue); }
+.g-purple { background: var(--g-purple); }
+.g-orange { background: var(--g-orange); }
+.g-teal { background: var(--g-teal); }
+.g-pink { background: var(--g-pink); }
+.gcard {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  color: #fff;
+  box-shadow: 0 12px 26px rgba(15, 91, 99, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.gcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(260px 120px at 85% -10%, rgba(255, 255, 255, 0.26), transparent 70%);
+  pointer-events: none;
+}
+.gcard:hover { transform: translateY(-3px); box-shadow: 0 18px 34px rgba(15, 91, 99, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+
+.bubble {
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Status pills */
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
+.pill-green { background: #dcf7ea; color: #0b8a57; }
+.pill-orange { background: #fdeccd; color: #b96a05; }
+.pill-red { background: #fde0e6; color: #c81f47; }
+.pill-blue { background: #dbeafe; color: #1c5fc2; }
+.pill-purple { background: #f0e1fb; color: #7a2fae; }
+.pill-teal { background: #d6f5ef; color: #0b7f77; }
+.pill-gray { background: #eef2f3; color: #5d7c82; }
 
 /* ---------- Animations ---------- */
-@keyframes gradientShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes spin3d {
-  from { transform: rotateX(62deg) rotateZ(0deg); }
-  to { transform: rotateX(62deg) rotateZ(360deg); }
-}
-@keyframes bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-14px); }
-}
-@keyframes orb {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(30px, -40px) scale(1.15); }
-}
+@keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes spin3d { from { transform: rotateX(62deg) rotateZ(0deg); } to { transform: rotateX(62deg) rotateZ(360deg); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes orb { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(30px, -40px) scale(1.15); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes pulseDot { 0% { box-shadow: 0 0 0 0 rgba(18, 178, 122, 0.55); } 100% { box-shadow: 0 0 0 9px rgba(18, 178, 122, 0); } }
 
-/* Chalta hua gradient background */
 .hero-bg {
-  background: linear-gradient(135deg, #0b7a8a, #14a098, #3bb4d9);
+  background: linear-gradient(135deg, #0b7f86, #0f9d93, #3bb4d9);
   background-size: 220% 220%;
   animation: gradientShift 14s ease infinite;
 }
+.fade-up { animation: fadeUp 0.55s ease both; }
+.spinner { animation: spin 0.9s linear infinite; }
+.bar-grow { transform-origin: left; animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.floaty { animation: floaty 6s ease-in-out infinite; }
+.live-dot { animation: pulseDot 1.6s ease-out infinite; }
 
-.fade-up { animation: fadeUp 0.6s ease both; }
-
-/* 3D ghoomti hui sheets ka stack */
-.scene {
-  perspective: 900px;
-  width: 260px;
-  height: 260px;
-  animation: bob 6s ease-in-out infinite;
-}
-.stack {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  animation: spin3d 22s linear infinite;
-}
+/* 3D ghoomti sheets (login page) */
+.scene { perspective: 900px; width: 260px; height: 260px; animation: bob 6s ease-in-out infinite; }
+.stack { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: spin3d 22s linear infinite; }
 .sheet {
-  position: absolute;
-  inset: 0;
-  border-radius: 18px;
+  position: absolute; inset: 0; border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.55);
   background-color: rgba(255, 255, 255, 0.14);
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
   background-size: 32px 32px;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18);
 }
 .sheet.s1 { transform: translateZ(0); }
 .sheet.s2 { transform: translateZ(36px); }
 .sheet.s3 { transform: translateZ(72px); background-color: rgba(255, 255, 255, 0.26); }
+.orb { position: absolute; border-radius: 9999px; filter: blur(40px); opacity: 0.5; animation: orb 10s ease-in-out infinite; }
 
-/* Tairte hue rangeen dhabbe */
-.orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(40px);
-  opacity: 0.5;
-  animation: orb 10s ease-in-out infinite;
-}
-
-/* Hover par 3D tilt wale cards */
+/* Purane tilt cards (ComingSoon page) */
 .tilt-wrap { perspective: 900px; }
-.tilt {
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
-  transform-style: preserve-3d;
-}
-.tilt:hover {
-  transform: rotateX(7deg) rotateY(-9deg) translateY(-6px);
-  box-shadow: 0 22px 40px rgba(18, 51, 58, 0.18);
-}
+.tilt { transition: transform 0.35s ease, box-shadow 0.35s ease; transform-style: preserve-3d; }
+.tilt:hover { transform: rotateX(6deg) rotateY(-8deg) translateY(-6px); box-shadow: 0 22px 40px rgba(18, 51, 58, 0.22); }
 
-/* Jin ko animation se dikkat hoti hai unke liye band */
+.thin-scroll::-webkit-scrollbar { width: 7px; height: 7px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: #c4dcd8; border-radius: 9999px; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hero-bg, .scene, .stack, .orb, .fade-up { animation: none; }
-  .tilt:hover { transform: none; }
+  .hero-bg, .scene, .stack, .orb, .fade-up, .bar-grow, .floaty, .live-dot, .spinner { animation: none; }
+  .tilt:hover, .gcard:hover { transform: none; }
 }

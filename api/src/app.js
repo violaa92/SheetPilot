@@ -8,6 +8,10 @@ const mongoose = require('mongoose');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const fileRoutes = require('./routes/files');
+const analysisRoutes = require('./routes/analysis');
+const workbookRoutes = require('./routes/workbook');
+const assistantRoutes = require('./routes/assistant');
+const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
 
@@ -38,6 +42,10 @@ app.get('/health', async (req, res) => {
 app.use('/auth', authRoutes);
 app.use('/users', userRoutes);
 app.use('/files', fileRoutes);
+app.use('/files', analysisRoutes);
+app.use('/files', workbookRoutes);
+app.use('/files', assistantRoutes);
+app.use('/dashboard', dashboardRoutes);
 
 // 404 aur central error handler
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
