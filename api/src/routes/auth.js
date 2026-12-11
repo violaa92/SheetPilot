@@ -22,10 +22,12 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
+// Local par sameSite=lax. Live par (alag domains: Vercel + Render) sameSite=none aur secure=true chahiye.
+const sameSite = process.env.COOKIE_SAMESITE || 'lax';
 const cookieOptions = {
   httpOnly: true, // JavaScript cookie parh nahi sakta
-  sameSite: 'lax',
-  secure: process.env.COOKIE_SECURE === 'true',
+  sameSite,
+  secure: process.env.COOKIE_SECURE === 'true' || sameSite === 'none',
 };
 
 function setAuthCookie(res, user) {

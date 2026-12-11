@@ -1,6 +1,6 @@
-// Org isolation test: org A ka user org B ka data nahi dekh sakta.
+﻿// Org isolation test: org A ka user org B ka data nahi dekh sakta.
 // Chalane se pehle API chal rahi ho (npm run dev).
-const BASE = 'http://127.0.0.1:4000';
+const BASE = 'http://127.0.0.1:4100';
 const PASSWORD = 'Password123';
 let passed = 0;
 let failed = 0;

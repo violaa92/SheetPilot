@@ -7,7 +7,7 @@ const FileDoc = require('../models/File');
 const FileVersion = require('../models/FileVersion');
 const User = require('../models/User');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { handleUpload, validateWorkbook } = require('../middleware/upload');
+const { handleUpload, validateXlsx } = require('../middleware/upload');
 const storage = require('../services/storage');
 const { computeNextDue } = require('../utils/dates');
 const { analyzeInBackground } = require('../services/analysis');
@@ -98,7 +98,7 @@ router.post('/', requireRole('owner', 'manager'), handleUpload, async (req, res,
   let fileId;
   const orgId = req.user.orgId;
   try {
-    const problem = validateWorkbook(req.file);
+    const problem = validateXlsx(req.file);
     if (problem) return res.status(400).json({ error: problem });
 
     const parsed = createSchema.safeParse(req.body);
@@ -113,7 +113,7 @@ router.post('/', requireRole('owner', 'manager'), handleUpload, async (req, res,
 
     fileId = new mongoose.Types.ObjectId();
     const now = new Date();
-    const storagePath = await storage.save(req.file.buffer, orgId, fileId, 1, req.file.originalname);
+    const storagePath = await storage.save(req.file.buffer, orgId, fileId, 1);
 
     const version = new FileVersion({
       fileId,
@@ -143,7 +143,7 @@ router.post('/', requireRole('owner', 'manager'), handleUpload, async (req, res,
     });
     await version.save();
 
-    analyzeInBackground(version);
+    await analyzeInBackground(version);
     res.status(201).json({ file, version });
   } catch (err) {
     // Adhura kaam wapas
@@ -214,7 +214,7 @@ router.post('/:id/versions', handleUpload, async (req, res, next) => {
     const file = await loadFile(req, res);
     if (!file) return;
 
-    const problem = validateWorkbook(req.file);
+    const problem = validateXlsx(req.file);
     if (problem) return res.status(400).json({ error: problem });
 
     const parsed = versionSchema.safeParse(req.body);
@@ -223,7 +223,7 @@ router.post('/:id/versions', handleUpload, async (req, res, next) => {
     const last = await FileVersion.findOne({ fileId: file._id }).sort({ versionNo: -1 });
     const versionNo = last ? last.versionNo + 1 : 1;
 
-    savedPath = await storage.save(req.file.buffer, orgId, file._id, versionNo, req.file.originalname);
+    savedPath = await storage.save(req.file.buffer, orgId, file._id, versionNo);
     const version = await FileVersion.create({
       fileId: file._id,
       orgId,
@@ -243,6 +243,7 @@ router.post('/:id/versions', handleUpload, async (req, res, next) => {
     file.status = 'ok';
     await file.save();
 
+    await analyzeInBackground(version);
     res.status(201).json({ file, version });
   } catch (err) {
     if (savedPath) await storage.removeVersion(savedPath).catch(() => {});

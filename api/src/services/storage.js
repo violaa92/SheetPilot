@@ -1,32 +1,64 @@
 const fs = require('fs/promises');
-const pathModule = require('path');
+const path = require('path');
+const mongoose = require('mongoose');
 
-// Public folder se bahar: api/uploads
-const ROOT = pathModule.resolve(process.env.UPLOAD_DIR || pathModule.join(__dirname, '../../uploads'));
+// Files MongoDB (GridFS) mein rakhi jati hain, taake free hosting (jahan disk mita di jati hai) par bhi bachi rahen.
+// Purani local files (api/uploads) ko bhi parh sakta hai, taake development data na toote.
+const DISK_ROOT = path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '../../uploads'));
+const BUCKET = 'xlsx_files';
 
-// Rasta ROOT ke andar hi rahe (path traversal se bachao)
-function safeAbs(rel) {
-  const abs = pathModule.resolve(ROOT, rel);
-  if (!abs.startsWith(ROOT + pathModule.sep)) throw new Error('Invalid storage path');
+function bucket() {
+  return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: BUCKET });
+}
+
+const normalize = (key) => String(key).replace(/\\/g, '/');
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function diskPath(key) {
+  const abs = path.resolve(DISK_ROOT, normalize(key));
+  if (!abs.startsWith(DISK_ROOT + path.sep)) throw new Error('Invalid storage path');
   return abs;
 }
 
-async function save(buffer, orgId, fileId, versionNo, originalName = '') {
-  const ext = pathModule.extname(originalName).toLowerCase();
-  const safeExt = ['.xlsx', '.xlsm', '.xls', '.csv'].includes(ext) ? ext : '.xlsx';
-  const rel = pathModule.join(String(orgId), String(fileId), `v${versionNo}${safeExt}`);
-  const abs = safeAbs(rel);
-  await fs.mkdir(pathModule.dirname(abs), { recursive: true });
-  await fs.writeFile(abs, buffer);
-  return rel;
+// Key: orgId/fileId/v<no>.xlsx
+async function save(buffer, orgId, fileId, versionNo) {
+  const key = `${orgId}/${fileId}/v${versionNo}.xlsx`;
+  await new Promise((resolve, reject) => {
+    const up = bucket().openUploadStream(key);
+    up.on('error', reject);
+    up.on('finish', resolve);
+    up.end(buffer);
+  });
+  return key;
+}
+
+async function read(key) {
+  const name = normalize(key);
+  const found = await bucket().find({ filename: name }).sort({ uploadDate: -1 }).limit(1).toArray();
+  if (found.length) {
+    const chunks = [];
+    for await (const chunk of bucket().openDownloadStream(found[0]._id)) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  }
+  return fs.readFile(diskPath(name)); // purani local file
+}
+
+async function removeByFilter(filter) {
+  const b = bucket();
+  const docs = await b.find(filter).toArray();
+  for (const d of docs) await b.delete(d._id);
 }
 
 async function removeFileDir(orgId, fileId) {
-  await fs.rm(safeAbs(pathModule.join(String(orgId), String(fileId))), { recursive: true, force: true });
+  const prefix = `${orgId}/${fileId}/`;
+  await removeByFilter({ filename: { $regex: '^' + escapeRegex(prefix) } });
+  await fs.rm(diskPath(prefix), { recursive: true, force: true }).catch(() => {});
 }
 
-async function removeVersion(rel) {
-  await fs.rm(safeAbs(rel), { force: true });
+async function removeVersion(key) {
+  const name = normalize(key);
+  await removeByFilter({ filename: name });
+  await fs.rm(diskPath(name), { force: true }).catch(() => {});
 }
 
-module.exports = { save, removeFileDir, removeVersion };
+module.exports = { save, read, removeFileDir, removeVersion };

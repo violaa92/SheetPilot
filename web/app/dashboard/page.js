@@ -47,10 +47,10 @@ export default function DashboardPage() {
 
       {/* Welcome banner */}
       <Hero art="/art/hero-dashboard.png" artSide="left" artWidth={330}>
-        <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="grid items-center gap-6 lg:grid-cols-[1fr_300px]">
           <div>
             <p className="text-[22px] font-bold">Welcome back,</p>
-            <h1 className="max-w-full truncate text-[36px] font-extrabold leading-tight tracking-tight xl:text-[40px]" title={user?.name}>{user?.name}!</h1>
+            <h1 className="text-[44px] font-extrabold leading-none tracking-tight">{user?.name}!</h1>
             <p className="mt-2 text-[16px] text-[var(--ink)]/85">Your Excel control tower is ready. Let's get productive today!</p>
             <Link href="/files?upload=1" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--red)] px-6 py-3 text-[15px] font-semibold text-white shadow-lg shadow-red-200 hover:opacity-95">
               Upload New File <ArrowRight size={17} />
@@ -67,7 +67,7 @@ export default function DashboardPage() {
       </Hero>
 
       {/* KPI cards */}
-      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4 [&>*]:h-full">
+      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <GradCard tone="teal" icon={FolderOpen} value={v(t?.totalFiles)} label="Total Files" sub={d ? `+${t.filesThisMonth} in the last 30 days` : ' '} href="/files" delay={0} />
         <GradCard tone="blue" icon={FileText} value={v(t?.filesWithFormulas)} label="Files with Formulas" sub={d ? `${t.filesWithFormulas} of ${t.totalFiles} files` : ' '} href="/workspace/formula" delay={0.05} />
         <GradCard tone="purple" icon={Zap} value={v(t?.totalFormulas)} label="Total Formulas" sub={d ? `${t.externalLinks} external link${t.externalLinks === 1 ? '' : 's'}` : ' '} href="/workspace/formula" delay={0.1} />

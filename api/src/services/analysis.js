@@ -1,19 +1,16 @@
 const Sheet = require('../models/Sheet');
 const Formula = require('../models/Formula');
 const FileVersion = require('../models/FileVersion');
+const { callAnalyzer } = require('./analyzer');
 
-const TIMEOUT_MS = 60 * 1000;
+// Free hosting par analyzer so jata hai aur jagne mein ~1 minute lagta hai, isliye lamba timeout
+const TIMEOUT_MS = 150 * 1000;
 
-// Analyzer ko file ka rasta bhejta hai aur nateeja database mein save karta hai.
+// Analyzer ko file bhejta hai aur nateeja database mein save karta hai.
 // Ye kabhi crash nahi karta: koi bhi masla ho to status "failed" ban jata hai.
 async function runAnalysis(version) {
   try {
-    const res = await fetch(`${process.env.ANALYZER_URL}/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filePath: version.storagePath.replace(/\\/g, '/') }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const res = await callAnalyzer('/analyze-bytes', version.storagePath, { timeoutMs: TIMEOUT_MS });
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       const detail = typeof data?.detail === 'string' ? data.detail : `Analyzer returned ${res.status}`;
@@ -56,8 +53,11 @@ async function runAnalysis(version) {
 }
 
 // Upload ka jawab rokay baghair peeche chalata hai
+// Vercel (serverless) par response ke baad kaam rok diya jata hai, isliye wahan intezar karte hain.
+// Apne computer par wapas foran lautta hai aur analysis peeche chalti rahti hai.
 function analyzeInBackground(version) {
-  runAnalysis(version).catch(() => {});
+  const work = runAnalysis(version).catch(() => {});
+  return process.env.VERCEL ? work : Promise.resolve();
 }
 
 module.exports = { runAnalysis, analyzeInBackground };

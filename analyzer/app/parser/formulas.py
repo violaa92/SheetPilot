@@ -3,14 +3,12 @@ Macros kabhi nahi chalte, sirf file parhi jati hai."""
 import os
 import re
 import time
-import csv
-import math
 from collections import Counter
 
 from openpyxl import load_workbook
 from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
-from openpyxl.utils import column_index_from_string, get_column_letter
+from openpyxl.utils import column_index_from_string
 from openpyxl.worksheet.formula import ArrayFormula
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -116,123 +114,6 @@ def explain(functions):
     return "; ".join(notes) + "."
 
 
-def _build_formula_summary(sheets, formulas, function_counts, external_count=0, warnings=None):
-    total_formulas = sum(s["formulaCount"] for s in sheets)
-    return {
-        "summary": {
-            "sheetCount": len(sheets),
-            "formulaCount": total_formulas,
-            "formulaGroupCount": len(formulas),
-            "externalLinkCount": external_count,
-            "functionCounts": dict(function_counts),
-        },
-        "sheets": sheets,
-        "formulas": formulas,
-        "warnings": warnings or [],
-    }
-
-
-def _analyze_csv(path):
-    try:
-        with open(path, "r", encoding="utf-8-sig", newline="") as handle:
-            matrix = list(csv.reader(handle))
-    except UnicodeDecodeError:
-        with open(path, "r", encoding="cp1252", newline="") as handle:
-            matrix = list(csv.reader(handle))
-    except Exception as exc:
-        raise AnalyzeError(f"Could not open CSV ({exc.__class__.__name__})") from exc
-
-    max_row = len(matrix)
-    max_col = max((len(row) for row in matrix), default=0)
-    used_range = "A1" if max_row == 0 or max_col == 0 else f"A1:{get_column_letter(max_col)}{max_row}"
-    formula_count = 0
-    formulas = []
-    function_counts = Counter()
-
-    for r, line in enumerate(matrix, start=1):
-        for c, value in enumerate(line, start=1):
-            if not value.startswith("="):
-                continue
-            formula_count += 1
-            try:
-                _, funcs, refs, _ = parse_formula(value, "Sheet1", r, c)
-            except Exception:
-                funcs, refs = [], []
-            for function in funcs:
-                function_counts[function] += 1
-            col_letter = get_column_letter(c)
-            formulas.append({
-                "sheetName": "Sheet1",
-                "columnLetter": col_letter,
-                "cellsCovered": f"{col_letter}{r}",
-                "cellCount": 1,
-                "formulaExample": value,
-                "functionsUsed": funcs,
-                "references": refs[:10],
-                "explanation": explain(funcs),
-            })
-
-    sheets = [{
-        "name": "Sheet1",
-        "index": 0,
-        "hidden": False,
-        "usedRange": None if max_row == 0 else used_range,
-        "formulaCount": formula_count,
-    }]
-    return _build_formula_summary(sheets, formulas, function_counts)
-
-
-def _analyze_xls(path):
-    try:
-        import xlrd
-        book = xlrd.open_workbook(path, formatting_info=False)
-    except Exception as exc:
-        raise AnalyzeError(f"Could not open workbook ({exc.__class__.__name__})") from exc
-
-    sheets = []
-    formulas = []
-    function_counts = Counter()
-    total_formulas = 0
-
-    for index, ws in enumerate(book.sheets()):
-        sheet_formula_count = 0
-        for r in range(ws.nrows):
-            for c in range(ws.ncols):
-                cell = ws.cell(r, c)
-                text = str(cell.value) if cell.ctype == xlrd.XL_CELL_TEXT else ""
-                if not text.startswith("="):
-                    continue
-                total_formulas += 1
-                sheet_formula_count += 1
-                try:
-                    _, funcs, refs, _ = parse_formula(text, ws.name, r + 1, c + 1)
-                except Exception:
-                    funcs, refs = [], []
-                for function in funcs:
-                    function_counts[function] += 1
-                col_letter = get_column_letter(c + 1)
-                formulas.append({
-                    "sheetName": ws.name,
-                    "columnLetter": col_letter,
-                    "cellsCovered": f"{col_letter}{r + 1}",
-                    "cellCount": 1,
-                    "formulaExample": text,
-                    "functionsUsed": funcs,
-                    "references": refs[:10],
-                    "explanation": explain(funcs),
-                })
-        used_range = None if ws.nrows == 0 or ws.ncols == 0 else f"A1:{get_column_letter(ws.ncols)}{ws.nrows}"
-        sheets.append({
-            "name": ws.name,
-            "index": index,
-            "hidden": False,
-            "usedRange": used_range,
-            "formulaCount": sheet_formula_count,
-        })
-
-    return _build_formula_summary(sheets, formulas, function_counts)
-
-
 def _covered(col_letter, first, last, count):
     if count == 1:
         return f"{col_letter}{first}"
@@ -241,11 +122,6 @@ def _covered(col_letter, first, last, count):
 
 
 def analyze_workbook(path):
-    ext = os.path.splitext(path)[1].lower()
-    if ext == ".csv":
-        return _analyze_csv(path)
-    if ext == ".xls":
-        return _analyze_xls(path)
     started = time.monotonic()
     warnings = []
 

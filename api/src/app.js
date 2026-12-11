@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
 const mongoose = require('mongoose');
+const connectDB = require('./db');
 
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
@@ -15,8 +16,43 @@ const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
 
+// Vercel (serverless) par har request par naya process ho sakta hai, isliye database ka connection
+// pehli request par banta hai aur dobara istemal hota hai. Apne computer par server.js ye karta hai.
+let dbReady = null;
+if (process.env.VERCEL) {
+  app.use(async (req, res, next) => {
+    try {
+      dbReady = dbReady || connectDB();
+      await dbReady;
+      next();
+    } catch (err) {
+      dbReady = null;
+      console.error('MongoDB connection failed:', err.message);
+      res.status(503).json({ error: 'Database is not reachable' });
+    }
+  });
+}
+
+// Render jaise hosting ke peeche chalne ke liye (rate limit sahi IP dekhe)
+app.set('trust proxy', 1);
+
 app.use(helmet());
-app.use(cors({ origin: process.env.WEB_ORIGIN, credentials: true }));
+
+// WEB_ORIGIN: ek ya kai website addresses (comma se alag). WEB_ORIGIN_REGEX: preview sites ke liye (optional)
+const allowedOrigins = (process.env.WEB_ORIGIN || '')
+  .split(',')
+  .map((s) => s.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+const originRegex = process.env.WEB_ORIGIN_REGEX ? new RegExp(process.env.WEB_ORIGIN_REGEX) : null;
+app.use(
+  cors({
+    credentials: true,
+    origin: (origin, cb) => {
+      const ok = !origin || allowedOrigins.includes(origin) || (originRegex && originRegex.test(origin));
+      cb(null, Boolean(ok));
+    },
+  })
+);
 app.use(morgan('dev'));
 app.use(express.json());
 app.use(cookieParser());

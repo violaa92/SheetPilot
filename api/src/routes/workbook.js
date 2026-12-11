@@ -5,6 +5,7 @@ const { z } = require('zod');
 const File = require('../models/File');
 const FileVersion = require('../models/FileVersion');
 const Note = require('../models/Note');
+const { callAnalyzer } = require('../services/analyzer');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -54,21 +55,11 @@ router.get('/:id/sheet', async (req, res, next) => {
 
     let r;
     try {
-      r = await fetch(`${process.env.ANALYZER_URL}/cells`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          filePath: version.storagePath.replace(/\\/g, '/'),
-          sheet: q.name || null,
-          row: q.row,
-          rows: q.rows,
-          col: q.col,
-          cols: q.cols,
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
+      const query = { row: q.row, rows: q.rows, col: q.col, cols: q.cols };
+      if (q.name) query.sheet = q.name;
+      r = await callAnalyzer('/cells-bytes', version.storagePath, { query, timeoutMs: 90000 });
     } catch (err) {
-      return res.status(502).json({ error: 'Analyzer is not reachable' });
+      return res.status(502).json({ error: 'Could not reach the analyzer or read the file' });
     }
 
     const data = await r.json().catch(() => null);

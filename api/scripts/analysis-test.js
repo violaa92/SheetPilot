@@ -1,9 +1,9 @@
-// Analysis test: upload ke baad analyzer khud chale, nateeja mile, org isolation rahe.
+﻿// Analysis test: upload ke baad analyzer khud chale, nateeja mile, org isolation rahe.
 // Zaroori: API chal rahi ho, analyzer chal raha ho, aur api/uploads/test/sample.xlsx rakhi ho.
 const fs = require('fs');
 const path = require('path');
 
-const BASE = 'http://127.0.0.1:4000';
+const BASE = 'http://127.0.0.1:4100';
 const PASSWORD = 'Password123';
 const SAMPLE = path.join(__dirname, '..', 'uploads', 'test', 'sample.xlsx');
 let passed = 0;

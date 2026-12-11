@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { api, uploadFile } from '@/lib/api';
 import { formatSize } from '@/lib/format';
 
-const MAX_BYTES = 25 * 1024 * 1024;
+// Apne computer par 25 MB. Vercel par NEXT_PUBLIC_MAX_UPLOAD_MB=4 rakhein.
+const MAX_MB = Number(process.env.NEXT_PUBLIC_MAX_UPLOAD_MB) || 25;
+const MAX_BYTES = MAX_MB * 1024 * 1024;
 
 const inputClass =
   'mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none transition focus:border-[var(--aubergine)] focus:ring-2 focus:ring-[var(--blue)]';
@@ -37,17 +39,16 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
 
   function pick(f) {
     if (!f) return;
-    const supported = /\.(xlsx|xlsm|xls|csv)$/i.test(f.name);
-    if (!supported) return setError('Only .xlsx, .xlsm, .xls, and .csv files are allowed');
-    if (f.size > MAX_BYTES) return setError('File is too large (max 25 MB)');
+    if (!f.name.toLowerCase().endsWith('.xlsx')) return setError('Only .xlsx files are allowed');
+    if (f.size > MAX_BYTES) return setError(`File is too large (max ${MAX_MB} MB)`);
     setError('');
     setFile(f);
-    if (!name) setName(f.name.replace(/\.(xlsx|xlsm|xls|csv)$/i, ''));
+    if (!name) setName(f.name.replace(/\.xlsx$/i, ''));
   }
 
   async function onSubmit(e) {
     e.preventDefault();
-    if (!file) return setError('Please choose an Excel or CSV file');
+    if (!file) return setError('Please choose an .xlsx file');
     setError('');
     setBusy(true);
     setProgress(0);
@@ -84,7 +85,7 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
       <div className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 className="text-xl font-bold">{isVersion ? 'Upload new version' : 'Upload spreadsheet'}</h2>
+            <h2 className="text-xl font-bold">{isVersion ? 'Upload new version' : 'Upload Excel file'}</h2>
             {isVersion && <p className="text-sm text-gray-500">{fileName}</p>}
           </div>
           <button onClick={onClose} disabled={busy} className="text-2xl leading-none text-gray-400 hover:text-gray-700">
@@ -116,15 +117,9 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
                 {file.name} <span className="font-normal text-gray-500">({formatSize(file.size)})</span>
               </p>
             ) : (
-              <p className="mt-2 text-sm text-gray-500">Drop .xlsx, .xlsm, .xls, or .csv here, or click to choose (max 25 MB)</p>
+              <p className="mt-2 text-sm text-gray-500">Drag and drop an .xlsx file here, or click to choose (max {MAX_MB} MB)</p>
             )}
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".xlsx,.xlsm,.xls,.csv"
-              className="hidden"
-              onChange={(e) => pick(e.target.files[0])}
-            />
+            <input ref={inputRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => pick(e.target.files[0])} />
           </div>
 
           {isVersion ? (
@@ -197,7 +192,7 @@ export default function UploadModal({ fileId, fileName, onClose, onDone }) {
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200">
                 <div className="h-full rounded-full bg-[var(--aubergine)] transition-all" style={{ width: `${progress}%` }} />
               </div>
-              <p className="mt-1 text-right text-xs text-gray-500">{progress}%</p>
+              <p className="mt-1 text-right text-xs text-gray-500">{progress < 100 ? `${progress}%` : 'Scanning formulas...'}</p>
             </div>
           )}
 

@@ -60,7 +60,7 @@ router.get('/:id/analysis', async (req, res, next) => {
   }
 });
 
-// POST /files/:id/analyze: dobara analysis (sirf owner/manager)
+// POST /files/:id/analyze: dobara analysis (sirf owner/manager). Mukammal hone ke baad jawab deta hai.
 router.post('/:id/analyze', requireRole('owner', 'manager'), async (req, res, next) => {
   try {
     const cur = await loadCurrent(req, res);
@@ -68,8 +68,8 @@ router.post('/:id/analyze', requireRole('owner', 'manager'), async (req, res, ne
     cur.version.analysisStatus = 'pending';
     cur.version.analysisError = '';
     await cur.version.save();
-    runAnalysis(cur.version).catch(() => {});
-    res.status(202).json({ ok: true });
+    await runAnalysis(cur.version).catch(() => {});
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

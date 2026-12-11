@@ -1,6 +1,8 @@
 const multer = require('multer');
 
-const MAX_BYTES = 25 * 1024 * 1024; // 25 MB
+// Apne computer par 25 MB. Vercel par body ki hadd chhoti hai, isliye wahan MAX_UPLOAD_MB=4 rakhein.
+const MAX_MB = Number(process.env.MAX_UPLOAD_MB) || 25;
+const MAX_BYTES = MAX_MB * 1024 * 1024;
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -12,34 +14,20 @@ function handleUpload(req, res, next) {
   upload(req, res, (err) => {
     if (!err) return next();
     if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ error: 'File is too large (max 25 MB)' });
+      return res.status(413).json({ error: `File is too large (max ${MAX_MB} MB)` });
     }
     return res.status(400).json({ error: 'Upload failed: ' + err.message });
   });
 }
 
-const SUPPORTED_EXTENSIONS = ['.xlsx', '.xlsm', '.xls', '.csv'];
-
-function validateWorkbook(file) {
+// .xlsx check: extension AUR zip ke pehle 4 bytes (PK 03 04)
+function validateXlsx(file) {
   if (!file) return 'No file uploaded';
-  const name = file.originalname.toLowerCase();
-  const ext = SUPPORTED_EXTENSIONS.find((supported) => name.endsWith(supported));
-  if (!ext) return 'Only .xlsx, .xlsm, .xls, and .csv files are allowed';
-
+  if (!file.originalname.toLowerCase().endsWith('.xlsx')) return 'Only .xlsx files are allowed';
   const b = file.buffer;
-  if (ext === '.csv') {
-    if (!b.length) return 'File is empty';
-    return null;
-  }
-  if (ext === '.xls') {
-    if (b.length < 8 || b.toString('binary', 0, 8) !== '\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1') {
-      return 'File is not a valid .xls workbook';
-    }
-    return null;
-  }
   const isZip = b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
-  if (!isZip) return `File is not a valid ${ext} workbook`;
+  if (!isZip) return 'File is not a valid .xlsx file';
   return null;
 }
 
-module.exports = { handleUpload, validateWorkbook };
+module.exports = { handleUpload, validateXlsx };
