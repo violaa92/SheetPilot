@@ -1,5 +1,5 @@
 {
   "rewrites": [
-    { "source": "/backend/:path*", "destination": "https://API-URL-YAHAN/:path*" }
+    { "source": "/backend/:path*", "destination": "https://sheetpilot-api.vercel.app/:path*" }
   ]
 }
