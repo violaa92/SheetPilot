@@ -1,23 +1,24 @@
 const jwt = require('jsonwebtoken');
-const User = require('../models/User');
+const repo = require('../data/repo');
 
 // Login check: cookie se token parhta hai aur req.user set karta hai.
 // orgId hamesha database ke user se aata hai, request body se kabhi nahi.
 async function requireAuth(req, res, next) {
+  let payload;
   try {
-    const token = req.cookies.token;
+    const token = req.cookies && req.cookies.token;
     if (!token) return res.status(401).json({ error: 'Not authenticated' });
-
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.userId);
-    if (!user || !user.active) {
-      return res.status(401).json({ error: 'Not authenticated' });
-    }
-
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (err) {
+    return res.status(401).json({ error: 'Not authenticated' });
+  }
+  try {
+    const user = await repo.findUserById(String(payload.userId));
+    if (!user || !user.active) return res.status(401).json({ error: 'Not authenticated' });
     req.user = user;
     next();
   } catch (err) {
-    return res.status(401).json({ error: 'Not authenticated' });
+    next(err); // database ka masla: 500, 401 nahi
   }
 }
 

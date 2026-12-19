@@ -1,12 +1,9 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const { z } = require('zod');
 
-const File = require('../models/File');
-const FileVersion = require('../models/FileVersion');
-const Note = require('../models/Note');
-const { callAnalyzer } = require('../services/analyzer');
+const repo = require('../data/repo');
 const { requireAuth } = require('../middleware/auth');
+const { callAnalyzer } = require('../services/analyzer');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -15,12 +12,7 @@ const MANAGER_ROLES = ['owner', 'manager'];
 
 // File sirf apni organization ki mil sakti hai
 async function loadFile(req, res) {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) {
-    res.status(404).json({ error: 'File not found' });
-    return null;
-  }
-  const file = await File.findOne({ _id: id, orgId: req.user.orgId });
+  const file = await repo.getFile(req.params.id, req.user.orgId);
   if (!file) {
     res.status(404).json({ error: 'File not found' });
     return null;
@@ -48,9 +40,7 @@ router.get('/:id/sheet', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid sheet request' });
     const q = parsed.data;
 
-    const version = file.currentVersionId
-      ? await FileVersion.findOne({ _id: file.currentVersionId, orgId: req.user.orgId })
-      : null;
+    const version = file.currentVersionId ? await repo.getVersion(file.currentVersionId, req.user.orgId, true) : null;
     if (!version) return res.status(404).json({ error: 'File not found' });
 
     let r;
@@ -95,19 +85,12 @@ const patchSchema = z
   })
   .refine((d) => d.resolved !== undefined || d.text !== undefined, { message: 'Nothing to update' });
 
-function populateNote(query) {
-  return query.populate('authorId', 'name').populate('resolvedBy', 'name');
-}
-
 // GET /files/:id/notes
 router.get('/:id/notes', async (req, res, next) => {
   try {
     const file = await loadFile(req, res);
     if (!file) return;
-    const notes = await populateNote(
-      Note.find({ fileId: file._id, orgId: req.user.orgId }).sort({ createdAt: -1 }).limit(500)
-    );
-    res.json({ notes });
+    res.json({ notes: await repo.listNotes(file._id, req.user.orgId) });
   } catch (err) {
     next(err);
   }
@@ -121,13 +104,13 @@ router.post('/:id/notes', async (req, res, next) => {
     const parsed = noteSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
 
-    const note = await Note.create({
+    const note = await repo.createNote({
       ...parsed.data,
       orgId: req.user.orgId, // body se nahi, login user se
       fileId: file._id,
       authorId: req.user._id,
     });
-    res.status(201).json({ note: await populateNote(Note.findById(note._id)) });
+    res.status(201).json({ note });
   } catch (err) {
     next(err);
   }
@@ -137,12 +120,7 @@ router.post('/:id/notes', async (req, res, next) => {
 async function loadNote(req, res) {
   const file = await loadFile(req, res);
   if (!file) return null;
-  const { noteId } = req.params;
-  if (!mongoose.isValidObjectId(noteId)) {
-    res.status(404).json({ error: 'Note not found' });
-    return null;
-  }
-  const note = await Note.findOne({ _id: noteId, fileId: file._id, orgId: req.user.orgId });
+  const note = await repo.getNoteRaw(req.params.noteId, file._id, req.user.orgId);
   if (!note) {
     res.status(404).json({ error: 'Note not found' });
     return null;
@@ -159,19 +137,15 @@ router.patch('/:id/notes/:noteId', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     const d = parsed.data;
 
-    if (d.text !== undefined) {
-      if (note.authorId.toString() !== req.user._id.toString()) {
-        return res.status(403).json({ error: 'Only the author can edit this note' });
-      }
-      note.text = d.text;
+    if (d.text !== undefined && note.author_id !== req.user._id) {
+      return res.status(403).json({ error: 'Only the author can edit this note' });
     }
-    if (d.resolved !== undefined) {
-      note.resolved = d.resolved;
-      note.resolvedBy = d.resolved ? req.user._id : undefined;
-      note.resolvedAt = d.resolved ? new Date() : undefined;
-    }
-    await note.save();
-    res.json({ note: await populateNote(Note.findById(note._id)) });
+    const updated = await repo.updateNote(note.id, req.user.orgId, {
+      text: d.text,
+      resolved: d.resolved,
+      resolvedBy: req.user._id,
+    });
+    res.json({ note: updated });
   } catch (err) {
     next(err);
   }
@@ -182,11 +156,11 @@ router.delete('/:id/notes/:noteId', async (req, res, next) => {
   try {
     const note = await loadNote(req, res);
     if (!note) return;
-    const isAuthor = note.authorId.toString() === req.user._id.toString();
+    const isAuthor = note.author_id === req.user._id;
     if (!isAuthor && !MANAGER_ROLES.includes(req.user.role)) {
       return res.status(403).json({ error: 'Forbidden' });
     }
-    await Note.deleteOne({ _id: note._id });
+    await repo.deleteNote(note.id, req.user.orgId);
     res.json({ ok: true });
   } catch (err) {
     next(err);

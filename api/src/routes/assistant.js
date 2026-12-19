@@ -1,12 +1,7 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const { z } = require('zod');
 
-const File = require('../models/File');
-const FileVersion = require('../models/FileVersion');
-const Sheet = require('../models/Sheet');
-const Formula = require('../models/Formula');
-const Note = require('../models/Note');
+const repo = require('../data/repo');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -126,28 +121,18 @@ function answer({ file, version, sheets, formulas, functionCounts, openNotes, qu
 // POST /files/:id/ask: file ke analysis se jawab (koi bahari AI nahi)
 router.post('/:id/ask', async (req, res, next) => {
   try {
-    const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) return res.status(404).json({ error: 'File not found' });
     const parsed = askSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Ask a short question' });
 
-    const file = await File.findOne({ _id: id, orgId: req.user.orgId }).populate('ownerId', 'name');
-    const version = file?.currentVersionId
-      ? await FileVersion.findOne({ _id: file.currentVersionId, orgId: req.user.orgId })
-      : null;
+    const orgId = req.user.orgId;
+    const file = await repo.getFileView(req.params.id, orgId);
+    const version = file && file.currentVersionId && typeof file.currentVersionId === 'object' ? file.currentVersionId : null;
     if (!file || !version) return res.status(404).json({ error: 'File not found' });
 
-    const scope = { versionId: version._id, orgId: req.user.orgId };
-    const [sheets, formulas, fnAgg, openNotes] = await Promise.all([
-      Sheet.find(scope).sort({ index: 1 }),
-      Formula.find(scope).sort({ _id: 1 }),
-      Formula.aggregate([
-        { $match: scope },
-        { $unwind: '$functionsUsed' },
-        { $group: { _id: '$functionsUsed', count: { $sum: '$cellCount' } } },
-        { $sort: { count: -1 } },
-      ]),
-      Note.countDocuments({ fileId: file._id, orgId: req.user.orgId, resolved: false }),
+    const [sheets, formulas, openNotes] = await Promise.all([
+      repo.getSheets(version._id, orgId),
+      repo.getFormulas(version._id, orgId),
+      repo.countOpenNotes(orgId, file._id),
     ]);
 
     const text = answer({
@@ -155,7 +140,7 @@ router.post('/:id/ask', async (req, res, next) => {
       version,
       sheets,
       formulas,
-      functionCounts: fnAgg.map((f) => ({ name: f._id, count: f.count })),
+      functionCounts: repo.countFunctions(formulas),
       openNotes,
       question: parsed.data.question,
     });

@@ -1,4 +1,4 @@
-// Agli due date: lastUpdated + frequency. (Step 9 mein isay aur behtar karenge)
+// Agli due date: lastUpdated + frequency.
 function computeNextDue(frequency, customDays, from = new Date()) {
   const d = new Date(from);
   switch (frequency) {

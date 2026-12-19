@@ -3,8 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
-const mongoose = require('mongoose');
-const connectDB = require('./db');
+const { query } = require('./data/client');
 
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
@@ -16,24 +15,7 @@ const dashboardRoutes = require('./routes/dashboard');
 
 const app = express();
 
-// Vercel (serverless) par har request par naya process ho sakta hai, isliye database ka connection
-// pehli request par banta hai aur dobara istemal hota hai. Apne computer par server.js ye karta hai.
-let dbReady = null;
-if (process.env.VERCEL) {
-  app.use(async (req, res, next) => {
-    try {
-      dbReady = dbReady || connectDB();
-      await dbReady;
-      next();
-    } catch (err) {
-      dbReady = null;
-      console.error('MongoDB connection failed:', err.message);
-      res.status(503).json({ error: 'Database is not reachable' });
-    }
-  });
-}
-
-// Render jaise hosting ke peeche chalne ke liye (rate limit sahi IP dekhe)
+// Vercel jaisi hosting ke peeche chalne ke liye (rate limit sahi IP dekhe)
 app.set('trust proxy', 1);
 
 app.use(helmet());
@@ -59,20 +41,24 @@ app.use(cookieParser());
 
 // Health check: API, database aur analyzer chal rahe hain ya nahi
 app.get('/health', async (req, res) => {
-  const mongo = mongoose.connection.readyState === 1 ? 'up' : 'down';
+  let database = 'down';
+  try {
+    await query('SELECT 1');
+    database = 'up';
+  } catch (err) {
+    console.error('Health: database error:', err.message);
+  }
 
   let analyzer = 'down';
   try {
-    const r = await fetch(`${process.env.ANALYZER_URL}/health`, {
-      signal: AbortSignal.timeout(2000),
-    });
+    const r = await fetch(`${process.env.ANALYZER_URL}/health`, { signal: AbortSignal.timeout(4000) });
     if (r.ok) analyzer = 'up';
   } catch (err) {
     // analyzer band hai, "down" hi rahega
   }
 
-  const ok = mongo === 'up' && analyzer === 'up';
-  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', mongo, analyzer });
+  const ok = database === 'up' && analyzer === 'up';
+  res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', database, analyzer });
 });
 
 app.use('/auth', authRoutes);

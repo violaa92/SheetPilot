@@ -3,8 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 
-const Organization = require('../models/Organization');
-const User = require('../models/User');
+const repo = require('../data/repo');
 const { requireAuth } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimit');
 
@@ -22,7 +21,7 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-// Local par sameSite=lax. Live par (alag domains: Vercel + Render) sameSite=none aur secure=true chahiye.
+// Local par sameSite=lax. Alag domains par sameSite=none aur secure=true chahiye.
 const sameSite = process.env.COOKIE_SAMESITE || 'lax';
 const cookieOptions = {
   httpOnly: true, // JavaScript cookie parh nahi sakta
@@ -31,11 +30,16 @@ const cookieOptions = {
 };
 
 function setAuthCookie(res, user) {
-  const token = jwt.sign({ userId: user._id.toString() }, process.env.JWT_SECRET, {
+  const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
   res.cookie('token', token, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 });
 }
+
+const publicUser = (u) => {
+  const { passwordHash, ...rest } = u; // password hash kabhi bahar nahi jata
+  return rest;
+};
 
 // POST /auth/register: organization + owner user banata hai
 router.post('/register', authLimiter, async (req, res, next) => {
@@ -46,23 +50,18 @@ router.post('/register', authLimiter, async (req, res, next) => {
     }
     const { orgName, name, email, password } = parsed.data;
 
-    const exists = await User.findOne({ email: email.toLowerCase() });
+    const exists = await repo.findUserByEmail(email);
     if (exists) return res.status(409).json({ error: 'Email already registered' });
 
-    const org = await Organization.create({ name: orgName });
+    const org = await repo.createOrg(orgName);
     try {
       const passwordHash = await bcrypt.hash(password, 12);
-      const user = await User.create({
-        orgId: org._id,
-        name,
-        email,
-        passwordHash,
-        role: 'owner',
-      });
+      const user = await repo.createUser({ orgId: org._id, name, email, passwordHash, role: 'owner' });
       setAuthCookie(res, user);
-      return res.status(201).json({ user });
+      return res.status(201).json({ user: publicUser(user) });
     } catch (err) {
-      await Organization.findByIdAndDelete(org._id); // adhura kaam wapas
+      await repo.deleteOrg(org._id).catch(() => {}); // adhura kaam wapas
+      if (repo.isUniqueViolation(err)) return res.status(409).json({ error: 'Email already registered' });
       throw err;
     }
   } catch (err) {
@@ -79,12 +78,12 @@ router.post('/login', authLimiter, async (req, res, next) => {
     }
     const { email, password } = parsed.data;
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await repo.findUserByEmail(email);
     const ok = user && user.active && (await bcrypt.compare(password, user.passwordHash));
     if (!ok) return res.status(401).json({ error: 'Invalid email or password' });
 
     setAuthCookie(res, user);
-    return res.json({ user });
+    return res.json({ user: publicUser(user) });
   } catch (err) {
     next(err);
   }

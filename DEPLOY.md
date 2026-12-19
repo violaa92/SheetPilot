@@ -1,98 +1,99 @@
-SheetPilot ko Vercel par live karna (GitHub + Vercel + database ka URL, bas)
-============================================================================
+SheetPilot: Neon (database) + Vercel (web, API, analyzer)
+==========================================================
 
-Vercel par 3 project banenge (ek hi GitHub repo se):
-  1. sheetpilot-analyzer  (Python, folder: analyzer)
-  2. sheetpilot-api       (Express, folder: api)
-  3. sheetpilot-web       (Next.js, folder: web)
-Database: MongoDB (free Atlas) ka sirf ek URL chahiye. Excel files bhi isi database mein rakhi jati hain.
+Ab database Neon (Postgres) hai. MongoDB ki zaroorat nahi. Docker mein sirf analyzer chalega.
+Excel files bhi Neon ke andar rakhi jati hain (Vercel par disk nahi hota). Neon ki free storage ki hadd dashboard mein dekhte rahein.
 
-Hadein (jaan lein)
-  - Upload ki hadd 4 MB hai (Vercel functions ki hadd). Bari files ke liye baad mein alag intezam hoga.
-  - Vercel Hobby sirf personal / non-commercial use ke liye hai.
-  - Atlas free 512 MB hai.
+Secrets (Neon URL, JWT_SECRET, ANALYZER_TOKEN) ke usool
+  - Inhein sirf api\.env (apne computer par) aur Vercel ke Environment Variables mein daalein.
+  - Kabhi chat mein, GitHub mein, ya screenshot mein na dikhayein.
+  - Agar galti se dikh jayein: Neon > Roles > Reset password, aur naya JWT_SECRET banayein.
+  - Check ke .env GitHub par nahi jati:
+        git check-ignore -v api/.env           (ek line aani chahiye, jis mein .gitignore likha ho)
+        git ls-files | Select-String "\.env"   (sirf ".env.production.example" wali lines aani chahiye)
+    Agar api/.env ya web/.env.local is list mein aaye:
+        git rm --cached api/.env
+        git commit -m "Remove env from git"
+    aur phir sab secrets badal dein (upar wala rasta).
 
-STEP 0: Update lagayein aur local par test karein
+STEP 1: Update lagayein
   cd $HOME\Documents\sheetpilot
-  Expand-Archive -Path "$HOME\Downloads\sheetpilot-vercel-1.zip" -DestinationPath . -Force
-  API wale terminal mein Ctrl+C, phir:  cd api ; npm run dev
-  Naye terminal mein:                   cd $HOME\Documents\sheetpilot\api ; node scripts\workbook-test.js
-  (0 failed aana chahiye.)
+  Expand-Archive -Path "$HOME\Downloads\sheetpilot-neon-1.zip" -DestinationPath . -Force
+  cd api
+  npm install pg
 
-STEP 1: GitHub par bhejein
+STEP 2: Neon ka URL lekar api\.env mein daalein
+  Neon dashboard > apna project > Connect > connection string copy karein.
+  (Pooling on ya off, dono chalte hain. Hum har function se sirf 1 connection kholte hain.)
+  Us mein ?sslmode=require hona chahiye.
+  VS Code mein api\.env kholein:   code api\.env
+  Nayi line jorein (apni asli string ke saath), aur save karein:
+      DATABASE_URL=postgresql://...
+  (MONGODB_URI wali line ab bekaar hai, hata sakte hain.)
+
+STEP 3: Tables banayein (ek hi baar) aur local test
+  cd $HOME\Documents\sheetpilot\api
+  node scripts\migrate.js            ->  "Database ready: 9 tables checked."
+  npm run dev                        ->  "API running on http://localhost:4100"
+  (Docker mein analyzer chalta ho: docker compose up -d --build analyzer)
+  Naye terminal mein:
+  cd $HOME\Documents\sheetpilot\api
+  node scripts\workbook-test.js      ->  aakhir mein "0 failed"
+  Purana MongoDB ka data Neon mein copy nahi hota. Register dobara karein aur files dobara upload karein.
+
+STEP 4: GitHub par bhejein
   cd $HOME\Documents\sheetpilot
-  github.com/new par nayi PRIVATE repo banayein (README mat banayein), naam: sheetpilot-app
-  git remote add origin https://github.com/USERNAME/sheetpilot-app.git
+  git status
+  git remote -v
   git add .
-  git ls-files | Select-String "\.env"      (sirf do ".env.production.example" wali lines aani chahiye)
-  git commit -m "SheetPilot for Vercel"
-  git branch -M main
-  git push -u origin main
+  git commit -m "Move database to Neon"
+  git push
+  (Agar remote khali ho: github.com/new par Private repo banayein, phir
+   git remote add origin https://github.com/USERNAME/REPO.git ; git branch -M main ; git push -u origin main)
 
-STEP 2: MongoDB Atlas (free database)
-  mongodb.com/atlas > free account > Create > Free (M0) cluster.
-  Database Access > Add user (username, mazboot password sirf harf aur number).
-  Network Access > Add IP > Allow access from anywhere (0.0.0.0/0).
-  Connect > Drivers > connection string copy karein aur aakhir mein /sheetpilot lagayein:
-  mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net/sheetpilot?retryWrites=true&w=majority
-
-STEP 3: Do random keys (PowerShell, do baar)
+STEP 5: Do random keys (PowerShell, do baar)
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-  Pehli = JWT_SECRET, doosri = ANALYZER_TOKEN.
+  Pehli = JWT_SECRET, doosri = ANALYZER_TOKEN. (Apne local api\.env ka JWT_SECRET production ke liye dobara istemal na karein.)
 
-STEP 4: Vercel par analyzer
-  vercel.com > Add New > Project > repo chunein > Import
-    Project Name:     sheetpilot-analyzer
-    Root Directory:   analyzer
-    Environment:      ANALYZER_TOKEN = (doosri key)
-  Deploy. Address copy karein (jaise https://sheetpilot-analyzer.vercel.app)
-  Browser mein address/health kholein: {"status":"ok","service":"analyzer"}
-  Agar Vercel ka login page aaye: project > Settings > Deployment Protection > Vercel Authentication > Disabled > Save.
+STEP 6: Vercel par analyzer
+  vercel.com > Add New > Project > repo > Import
+    Project Name: sheetpilot-analyzer      Root Directory: analyzer
+    Environment Variable: ANALYZER_TOKEN = (doosri key)
+  Deploy, phir address/health kholein: {"status":"ok","service":"analyzer"}
+  (Vercel ka login page aaye to Settings > Deployment Protection > Vercel Authentication > Disabled.)
 
-STEP 5: Vercel par API
+STEP 7: Vercel par API
   Add New > Project > wahi repo > Import
-    Project Name:     sheetpilot-api
-    Root Directory:   api
+    Project Name: sheetpilot-api           Root Directory: api
     Environment Variables:
-      MONGODB_URI     = (Atlas ka URL)
+      DATABASE_URL    = (Neon ki string)
       JWT_SECRET      = (pehli key)
       JWT_EXPIRES_IN  = 7d
       COOKIE_SECURE   = true
-      ANALYZER_URL    = (analyzer ka address, aakhir mein / ke baghair)
-      ANALYZER_TOKEN  = (doosri key, analyzer wali ke bilkul barabar)
+      ANALYZER_URL    = (analyzer ka address, aakhir mein / nahi)
+      ANALYZER_TOKEN  = (doosri key, analyzer wali ke barabar)
       MAX_UPLOAD_MB   = 4
-  Deploy. address/health kholein: {"status":"ok","mongo":"up","analyzer":"up"}
-  (Login page aaye to upar wali Deployment Protection wali setting karein.)
+  Deploy, phir address/health kholein: {"status":"ok","database":"up","analyzer":"up"}
+  (Tables Step 3 mein ban chuke hain. Agar local aur live ke liye alag Neon branch/database hai to migrate.js us URL ke saath dobara chalayein.)
 
-STEP 6: Web ko API ka address batayein
+STEP 8: Web ko API ka address batayein
   cd $HOME\Documents\sheetpilot
-  (Get-Content web\vercel.json) -replace 'API-URL-YAHAN','API-ka-address-bina-https' | Set-Content web\vercel.json -Encoding ascii
-  Misal: sheetpilot-api.vercel.app  (https:// ke baghair)
+  (Get-Content web\vercel.json) -replace 'API-URL-YAHAN','sheetpilot-api.vercel.app' | Set-Content web\vercel.json -Encoding ascii
+  (sheetpilot-api.vercel.app ki jagah apni API ka asli address, https:// ke baghair)
   git add .
   git commit -m "Point web to live API"
   git push
 
-STEP 7: Vercel par web
+STEP 9: Vercel par web
   Add New > Project > wahi repo > Import
-    Project Name:     sheetpilot-web
-    Root Directory:   web
-    Environment Variables:
-      NEXT_PUBLIC_API_URL        = /backend
-      NEXT_PUBLIC_MAX_UPLOAD_MB  = 4
-  Deploy. Jo address mile (jaise https://sheetpilot-web.vercel.app) kholein, Register karein, file upload karein.
+    Project Name: sheetpilot-web           Root Directory: web
+    Environment Variables:  NEXT_PUBLIC_API_URL = /backend     NEXT_PUBLIC_MAX_UPLOAD_MB = 4
+  Deploy. Jo address mile wo kholein, Register karein, file upload karein.
 
 Roz ka kaam
-  Badlav local par karein, test karein, phir:
-      git add .
-      git commit -m "kya badla"
-      git push
-  Teeno Vercel project khud naya code live kar dete hain.
-  Naya feature alag branch par: git checkout -b feature/naam ; git push -u origin feature/naam
-  Vercel us branch ka alag Preview address deta hai (wo live API aur live data hi istemal karta hai).
+  git add .   git commit -m "kya badla"   git push     (teeno project khud naya code live karte hain)
 
-Agar kuch na chale
-  - "Cannot reach the server": web ki vercel.json mein API ka address galat hai, ya API project band hai.
-  - API /health par "analyzer":"down": ANALYZER_URL ya ANALYZER_TOKEN dono taraf barabar nahi.
-  - API /health par mongo down ya 503: Atlas ka Network Access 0.0.0.0/0 nahi, ya URL/password galat.
-  - Upload par "too large": file 4 MB se bari hai.
-  - NEXT_PUBLIC_* badalne ke baad web project mein Redeploy zaroori hai.
+Hadein
+  - Upload ki hadd 4 MB (Vercel functions ki hadd).
+  - Vercel Hobby sirf personal / non-commercial use ke liye hai.
+  - Neon free plan so jata hai, pehli request par thora intezar ho sakta hai.

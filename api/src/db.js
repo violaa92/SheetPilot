@@ -1,8 +1,2 @@
-const mongoose = require('mongoose');
-
-async function connectDB() {
-  await mongoose.connect(process.env.MONGODB_URI);
-  console.log('MongoDB connected');
-}
-
-module.exports = connectDB;
+// Purana naam. Ab database Neon (Postgres) hai, dekhein src/data/
+module.exports = require('./data/client');

@@ -1,9 +1,8 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const mongoose = require('mongoose');
 const { z } = require('zod');
 
-const User = require('../models/User');
+const repo = require('../data/repo');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -30,8 +29,7 @@ const patchSchema = z
 // GET /users: sirf apni organization ke users (orgId hamesha req.user se)
 router.get('/', requireRole('owner', 'manager'), async (req, res, next) => {
   try {
-    const users = await User.find({ orgId: req.user.orgId }).sort({ createdAt: 1 });
-    res.json({ users });
+    res.json({ users: await repo.listUsers(req.user.orgId) });
   } catch (err) {
     next(err);
   }
@@ -46,18 +44,17 @@ router.post('/', requireRole('owner'), async (req, res, next) => {
     }
     const { name, email, password, role } = parsed.data;
 
-    const exists = await User.findOne({ email: email.toLowerCase() });
-    if (exists) return res.status(409).json({ error: 'Email already registered' });
+    if (await repo.findUserByEmail(email)) return res.status(409).json({ error: 'Email already registered' });
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const user = await User.create({
-      orgId: req.user.orgId, // body se nahi, login user se
-      name,
-      email,
-      passwordHash,
-      role,
-    });
-    res.status(201).json({ user });
+    try {
+      const user = await repo.createUser({ orgId: req.user.orgId, name, email, passwordHash, role });
+      const { passwordHash: _hidden, ...safe } = user;
+      res.status(201).json({ user: safe });
+    } catch (err) {
+      if (repo.isUniqueViolation(err)) return res.status(409).json({ error: 'Email already registered' });
+      throw err;
+    }
   } catch (err) {
     next(err);
   }
@@ -67,32 +64,26 @@ router.post('/', requireRole('owner'), async (req, res, next) => {
 router.patch('/:id', requireRole('owner'), async (req, res, next) => {
   try {
     const { id } = req.params;
-    if (!mongoose.isValidObjectId(id)) {
-      return res.status(404).json({ error: 'User not found' });
-    }
 
     const parsed = patchSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0].message });
     }
 
-    if (id === req.user._id.toString()) {
+    if (id === req.user._id) {
       return res.status(400).json({ error: 'You cannot change your own role or status' });
     }
 
     // Dusri org ka user bhi "404" dega (ye batata hi nahi ke wo maujood hai)
-    const target = await User.findOne({ _id: id, orgId: req.user.orgId });
+    const target = await repo.findUserInOrg(id, req.user.orgId);
     if (!target) return res.status(404).json({ error: 'User not found' });
 
     if (target.role === 'owner') {
       return res.status(403).json({ error: 'Cannot modify an owner' });
     }
 
-    if (parsed.data.role !== undefined) target.role = parsed.data.role;
-    if (parsed.data.active !== undefined) target.active = parsed.data.active;
-    await target.save();
-
-    res.json({ user: target });
+    const user = await repo.updateUser(id, req.user.orgId, parsed.data);
+    res.json({ user });
   } catch (err) {
     next(err);
   }

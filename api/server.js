@@ -1,19 +1,19 @@
 require('dotenv').config();
 const app = require('./src/app');
-const connectDB = require('./src/db');
+const { query } = require('./src/data/client');
 
 if (process.env.VERCEL) {
-  // Vercel (serverless): sirf app export hoti hai. Database pehli request par judta hai (src/app.js mein).
+  // Vercel (serverless): sirf app export hoti hai
   module.exports = app;
 } else {
-  // Apne computer par: pehle database, phir server
+  // Apne computer par: pehle database check, phir server
   const port = process.env.PORT || 4000;
-  connectDB()
+  query('SELECT 1')
     .then(() => {
       app.listen(port, () => console.log(`API running on http://localhost:${port}`));
     })
     .catch((err) => {
-      console.error('MongoDB connection failed:', err.message);
+      console.error('Database connection failed:', err.message);
       process.exit(1);
     });
 }

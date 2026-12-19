@@ -1,11 +1,8 @@
 const express = require('express');
-const mongoose = require('mongoose');
 const crypto = require('crypto');
 const { z } = require('zod');
 
-const FileDoc = require('../models/File');
-const FileVersion = require('../models/FileVersion');
-const User = require('../models/User');
+const repo = require('../data/repo');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { handleUpload, validateXlsx } = require('../middleware/upload');
 const storage = require('../services/storage');
@@ -66,26 +63,23 @@ const patchSchema = z.object({
   recipients: z.array(recipientSchema).max(50).optional(),
 });
 
-function escapeRegex(s) {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+const iso = (d) => (d ? new Date(d).toISOString() : null);
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const publicVersion = (v) => {
+  const { storagePath, ...rest } = v; // andar ka rasta kabhi bahar nahi jata
+  return rest;
+};
 
 // Owner isi organization ka hona chahiye
 async function resolveOwner(req, ownerId) {
   if (!ownerId) return req.user._id;
-  if (!mongoose.isValidObjectId(ownerId)) return null;
-  const u = await User.findOne({ _id: ownerId, orgId: req.user.orgId, active: true });
-  return u ? u._id : null;
+  const u = await repo.findUserInOrg(ownerId, req.user.orgId);
+  return u && u.active ? u._id : null;
 }
 
 // File sirf apni organization ki mil sakti hai
 async function loadFile(req, res) {
-  const { id } = req.params;
-  if (!mongoose.isValidObjectId(id)) {
-    res.status(404).json({ error: 'File not found' });
-    return null;
-  }
-  const file = await FileDoc.findOne({ _id: id, orgId: req.user.orgId });
+  const file = await repo.getFile(req.params.id, req.user.orgId);
   if (!file) {
     res.status(404).json({ error: 'File not found' });
     return null;
@@ -111,24 +105,13 @@ router.post('/', requireRole('owner', 'manager'), handleUpload, async (req, res,
     const ownerId = await resolveOwner(req, data.ownerId);
     if (!ownerId) return res.status(400).json({ error: 'Owner not found in your organization' });
 
-    fileId = new mongoose.Types.ObjectId();
+    fileId = repo.uid();
+    const versionId = repo.uid();
     const now = new Date();
     const storagePath = await storage.save(req.file.buffer, orgId, fileId, 1);
 
-    const version = new FileVersion({
-      fileId,
-      orgId,
-      versionNo: 1,
-      storagePath,
-      originalName: req.file.originalname,
-      sizeBytes: req.file.size,
-      hash: crypto.createHash('sha256').update(req.file.buffer).digest('hex'),
-      uploadedBy: req.user._id,
-      note: data.note,
-    });
-
-    const file = await FileDoc.create({
-      _id: fileId,
+    const file = await repo.createFile({
+      id: fileId,
       orgId,
       name: data.name,
       description: data.description,
@@ -137,20 +120,31 @@ router.post('/', requireRole('owner', 'manager'), handleUpload, async (req, res,
       frequency: data.frequency,
       customDays: data.customDays,
       recipients: data.recipients,
-      lastUpdatedAt: now,
-      nextDueAt: computeNextDue(data.frequency, data.customDays, now),
-      currentVersionId: version._id,
+      lastUpdatedAt: now.toISOString(),
+      nextDueAt: iso(computeNextDue(data.frequency, data.customDays, now)),
+      currentVersionId: versionId,
     });
-    await version.save();
+    const version = await repo.createVersion({
+      id: versionId,
+      fileId,
+      orgId,
+      versionNo: 1,
+      storagePath,
+      originalName: req.file.originalname,
+      sizeBytes: req.file.size,
+      hash: sha256(req.file.buffer),
+      uploadedBy: req.user._id,
+      note: data.note,
+    });
 
     await analyzeInBackground(version);
-    res.status(201).json({ file, version });
+    const fresh = await repo.getVersion(versionId, orgId);
+    res.status(201).json({ file, version: fresh });
   } catch (err) {
     // Adhura kaam wapas
     if (fileId) {
       await storage.removeFileDir(orgId, fileId).catch(() => {});
-      await FileDoc.deleteOne({ _id: fileId }).catch(() => {});
-      await FileVersion.deleteMany({ fileId }).catch(() => {});
+      await repo.deleteFileCascade(fileId, orgId).catch(() => {});
     }
     next(err);
   }
@@ -159,18 +153,12 @@ router.post('/', requireRole('owner', 'manager'), handleUpload, async (req, res,
 // GET /files?search=&status=&owner=
 router.get('/', async (req, res, next) => {
   try {
-    const filter = { orgId: req.user.orgId };
     const { search, status, owner } = req.query;
-    if (typeof status === 'string' && STATUSES.includes(status)) filter.status = status;
-    if (typeof owner === 'string' && mongoose.isValidObjectId(owner)) filter.ownerId = owner;
-    if (typeof search === 'string' && search.trim()) {
-      filter.name = { $regex: escapeRegex(search.trim().slice(0, 100)), $options: 'i' };
-    }
-    const files = await FileDoc.find(filter)
-      .sort({ updatedAt: -1 })
-      .limit(200)
-      .populate('ownerId', 'name email')
-      .populate('currentVersionId', 'summary analysisStatus versionNo');
+    const files = await repo.listFiles(req.user.orgId, {
+      search: typeof search === 'string' && search.trim() ? search.trim().slice(0, 100) : undefined,
+      status: typeof status === 'string' && STATUSES.includes(status) ? status : undefined,
+      owner: typeof owner === 'string' && owner ? owner : undefined,
+    });
     res.json({ files });
   } catch (err) {
     next(err);
@@ -180,12 +168,8 @@ router.get('/', async (req, res, next) => {
 // GET /files/:id
 router.get('/:id', async (req, res, next) => {
   try {
-    const file = await loadFile(req, res);
-    if (!file) return;
-    await file.populate([
-      { path: 'ownerId', select: 'name email' },
-      { path: 'currentVersionId' },
-    ]);
+    const file = await repo.getFileView(req.params.id, req.user.orgId);
+    if (!file) return res.status(404).json({ error: 'File not found' });
     res.json({ file });
   } catch (err) {
     next(err);
@@ -197,10 +181,7 @@ router.get('/:id/versions', async (req, res, next) => {
   try {
     const file = await loadFile(req, res);
     if (!file) return;
-    const versions = await FileVersion.find({ fileId: file._id, orgId: req.user.orgId })
-      .sort({ versionNo: -1 })
-      .populate('uploadedBy', 'name');
-    res.json({ versions });
+    res.json({ versions: await repo.listVersions(file._id, req.user.orgId) });
   } catch (err) {
     next(err);
   }
@@ -220,31 +201,31 @@ router.post('/:id/versions', handleUpload, async (req, res, next) => {
     const parsed = versionSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
 
-    const last = await FileVersion.findOne({ fileId: file._id }).sort({ versionNo: -1 });
-    const versionNo = last ? last.versionNo + 1 : 1;
-
+    const versionNo = (await repo.lastVersionNo(file._id)) + 1;
     savedPath = await storage.save(req.file.buffer, orgId, file._id, versionNo);
-    const version = await FileVersion.create({
+    const version = await repo.createVersion({
       fileId: file._id,
       orgId,
       versionNo,
       storagePath: savedPath,
       originalName: req.file.originalname,
       sizeBytes: req.file.size,
-      hash: crypto.createHash('sha256').update(req.file.buffer).digest('hex'),
+      hash: sha256(req.file.buffer),
       uploadedBy: req.user._id,
       note: parsed.data.note,
     });
 
     const now = new Date();
-    file.currentVersionId = version._id;
-    file.lastUpdatedAt = now;
-    file.nextDueAt = computeNextDue(file.frequency, file.customDays, now);
-    file.status = 'ok';
-    await file.save();
+    const updated = await repo.updateFile(file._id, orgId, {
+      currentVersionId: version._id,
+      lastUpdatedAt: now.toISOString(),
+      nextDueAt: iso(computeNextDue(file.frequency, file.customDays, now)),
+      status: 'ok',
+    });
 
     await analyzeInBackground(version);
-    res.status(201).json({ file, version });
+    const fresh = await repo.getVersion(version._id, orgId);
+    res.status(201).json({ file: updated, version: fresh });
   } catch (err) {
     if (savedPath) await storage.removeVersion(savedPath).catch(() => {});
     next(err);
@@ -261,25 +242,27 @@ router.patch('/:id', requireRole('owner', 'manager'), async (req, res, next) => 
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0].message });
     const d = parsed.data;
 
+    const patch = {};
     if (d.ownerId !== undefined) {
       const ownerId = await resolveOwner(req, d.ownerId);
       if (!ownerId) return res.status(400).json({ error: 'Owner not found in your organization' });
-      file.ownerId = ownerId;
+      patch.ownerId = ownerId;
     }
     for (const key of ['name', 'description', 'category', 'frequency', 'recipients']) {
-      if (d[key] !== undefined) file[key] = d[key];
+      if (d[key] !== undefined) patch[key] = d[key];
     }
-    if (d.customDays !== undefined) file.customDays = d.customDays ?? undefined;
+    if (d.customDays !== undefined) patch.customDays = d.customDays;
 
-    if (file.frequency === 'custom' && !file.customDays) {
+    const frequency = patch.frequency ?? file.frequency;
+    const customDays = patch.customDays !== undefined ? patch.customDays : file.customDays;
+    if (frequency === 'custom' && !customDays) {
       return res.status(400).json({ error: 'Custom frequency needs number of days' });
     }
     if (d.frequency !== undefined || d.customDays !== undefined) {
-      file.nextDueAt = computeNextDue(file.frequency, file.customDays, file.lastUpdatedAt || new Date());
+      patch.nextDueAt = iso(computeNextDue(frequency, customDays, file.lastUpdatedAt || new Date()));
     }
 
-    await file.save();
-    res.json({ file });
+    res.json({ file: await repo.updateFile(file._id, req.user.orgId, patch) });
   } catch (err) {
     next(err);
   }
@@ -290,8 +273,7 @@ router.delete('/:id', requireRole('owner', 'manager'), async (req, res, next) =>
   try {
     const file = await loadFile(req, res);
     if (!file) return;
-    await FileVersion.deleteMany({ fileId: file._id, orgId: req.user.orgId });
-    await FileDoc.deleteOne({ _id: file._id, orgId: req.user.orgId });
+    await repo.deleteFileCascade(file._id, req.user.orgId);
     await storage.removeFileDir(req.user.orgId, file._id).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
